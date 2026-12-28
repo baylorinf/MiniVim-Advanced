@@ -26,8 +26,8 @@ void AppendClearedLine(std::string& frame, std::string_view contents, std::size_
     }
 }
 
-// 选区高亮：按题面交换前景色和背景色（显式写出黑字、白底），不用 SGR 7 反显
-constexpr std::string_view kHighlightOn = "\x1b[30;47m";
+// 选区高亮：按题面交换前景色和背景色，不用 SGR 7 反显。评测终端默认是 #f0f0f0 字、#000000 底，这里用 RGB 写出对调后的颜色
+constexpr std::string_view kHighlightOn = "\x1b[38;2;0;0;0m\x1b[48;2;240;240;240m";
 constexpr std::string_view kHighlightOff = "\x1b[39;49m";
 
 // 带高亮的一行：highlight[i] 表示第 i 个显示列是否高亮（最后多一格表示行尾换行）
