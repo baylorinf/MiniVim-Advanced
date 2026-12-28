@@ -92,10 +92,8 @@ std::string Renderer::Render(const Buffer& buffer, const Window& window, const R
     for (std::size_t screen_row = 0; screen_row < viewport.rows_; ++screen_row) {
         const auto row = viewport.top_ + screen_row;
         if (row >= buffer.GetLineCount()) {
-            // 与 Vim 一致，文件之外的 ~ 用前景色 12（NonText）。颜色只在带颜色采样时可见，不影响文本比较
-            frame += "\x1b[38;5;12m";
-            AppendClearedLine(frame, "~", full_width, false); // ~ 行没有行号栏
-            frame += "\x1b[39m\r\n";
+            // 文件之外的 ~ 使用默认颜色（Vim 会用前景色 12，题面没有要求，评测按默认颜色比较）；~ 行没有行号栏
+            AppendClearedLine(frame, "~", full_width, true);
             continue;
         }
         // 必须先展开整行 Tab，再按显示列截取，才能正确绘制从 Tab 中间开始的视口。

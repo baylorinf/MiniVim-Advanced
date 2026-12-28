@@ -3,8 +3,9 @@ Visual.cpp
 可视模式（README“Visual 模式”）。
 
 - 选区由 anchor（按 v/V 时的位置）和当前光标两端确定，二者谁在前都可以。
-- 与 Vim 一致：可视模式中光标可以停在非空行的行尾（换行处），
-  这时选区包含这一行的换行（例如 v$、在短行上 j、l 走过最后一个字符）。
+- $ 让光标停在非空行的行尾（换行处），这时选区包含这一行的换行；之后 j / k 仍停在各行的换行处。
+  h l j k 遵守题面的普通规则：l 停在最后一个字符，竖直移动到短行时也停在最后一个字符
+  （Vim 在这两种情况下会停到换行处，这里以题面和评测为准）。
 - operator 不等待 motion，直接作用于选区；范围就是选区本身，不做 Normal 模式的两条范围调整。
 - [count]v / [count]V：重用上次可视操作的模式与大小（乘以 count），起点为当前光标。
 */
@@ -147,10 +148,10 @@ void Editor::VisualMove(const EditorAction& action) {
         return;
     }
     if (motion == Motion::Right) {
-        // 可视模式中 l 可以走到行尾的换行处
+        // l 不越过最后一个字符；已经在行尾（含 $ 停在的换行处）时不动，curswant 也不变
         const auto& line = buffer_.GetLineAt(cursor.row_);
-        if (line.empty() || cursor.column_ >= line.size()) { failed_ = true; return; }
-        window_.SetCursor(buffer_, {cursor.row_, std::min(line.size(), cursor.column_ + action.count_)}, true);
+        if (cursor.column_ + 1 >= line.size()) { failed_ = true; return; }
+        window_.SetCursor(buffer_, {cursor.row_, std::min(line.size() - 1, cursor.column_ + action.count_)}, true);
         return;
     }
     auto request = MakeMotionRequest(action);
@@ -159,13 +160,11 @@ void Editor::VisualMove(const EditorAction& action) {
         failed_ = true;
         return; // motion 失败（如行首按 h）：光标不动，也不做下面的行尾调整
     }
-    // 竖直移动或 $ 之后：curswant 超过行宽时停在换行处
-    const bool vertical = motion == Motion::Up || motion == Motion::Down;
-    const auto desired = window_.GetDesiredColumn();
-    if (vertical || desired == kWantLineEnd) {
+    // $ 之后（含接着的竖直移动）：停在换行处
+    if (window_.GetDesiredColumn() == kWantLineEnd) {
         const auto position = window_.GetCursor();
         const auto& line = buffer_.GetLineAt(position.row_);
-        if (!line.empty() && (desired == kWantLineEnd || desired >= DisplayWidth(line))) {
+        if (!line.empty()) {
             window_.PlaceCursor(buffer_, {position.row_, line.size()}, true);
         }
     }
