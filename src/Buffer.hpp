@@ -66,6 +66,8 @@ public:
     Position InsertText(Position at, const std::vector<std::string>& pieces);
     // 每次修改都会让版本号 +1；撤销系统用它区分“发生过修改”和“没有任何修改”
     std::size_t GetVersion() const noexcept { return version_; }
+    // 全部行的只读视图：判断一条命令前后文本是否真的变了（. 的记录）
+    const std::vector<std::string>& GetLines() const noexcept { return lines_; }
     // 删光所有行后剩下的那个占位空行（保存为零字节）
     bool IsEmptyFile() const noexcept { return empty_file_; }
 

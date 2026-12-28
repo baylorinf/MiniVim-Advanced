@@ -167,6 +167,7 @@ private:
     std::optional<RepeatRecord> repeat_;
     std::vector<KeyEvent> command_keys_;  // 正在进行的命令已经输入的按键
     std::size_t command_version_{0};     // 命令开始时 Buffer 的版本号
+    std::vector<std::string> command_lines_; // 可重复命令执行前的文本：净变化为零时不更新 . 记录
     bool command_repeatable_{false};
     std::size_t command_count_{1};
     bool command_has_count_{false};

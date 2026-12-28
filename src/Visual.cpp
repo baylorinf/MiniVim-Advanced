@@ -212,6 +212,7 @@ void Editor::ApplyVisualOperator(Operator op, TextRange range, char reg, std::si
     if (!pending_visual_replay_) {
         // 交互执行的可视操作成为 . 的记录：只记录 operator 之后的按键（c 的插入内容）
         command_visual_ = info;
+        command_lines_ = buffer_.GetLines();
         command_repeatable_ = true;
         command_count_ = 1;
         command_has_count_ = false;

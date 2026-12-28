@@ -162,6 +162,7 @@ void Editor::Repeat(const EditorAction& action) {
             }
         }
         visual_anchor_ = cursor;
+        command_lines_ = buffer_.GetLines();
         pending_visual_replay_ = true;
         ApplyVisualOperator(info.op, range, info.reg, info.levels);
         pending_visual_replay_ = false;

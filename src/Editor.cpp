@@ -101,8 +101,9 @@ void Editor::ProcessKey(KeyEvent key) {
         command_keys_.push_back(key);
     }
     if (mode_ == Mode::Normal && normal_parser_.IsIdle()) {
-        // 命令结束：成功修改了文本的可重复命令成为新的 . 记录
-        if (command_repeatable_ && buffer_.GetVersion() != command_version_) {
+        // 命令结束：成功修改了文本的可重复命令成为新的 . 记录。
+        // 只看版本号不够：ix<BS><Esc>、在 a 上 ra 都动过 Buffer，但文本没有变，不能覆盖原来的记录
+        if (command_repeatable_ && buffer_.GetVersion() != command_version_ && buffer_.GetLines() != command_lines_) {
             repeat_ = RepeatRecord{command_keys_, command_count_, command_has_count_, command_visual_};
         }
         command_repeatable_ = false;
@@ -153,7 +154,8 @@ void Editor::DispatchKey(KeyEvent key) {
     if ((mode_ == Mode::Insert || mode_ == Mode::CommandLine) && key.IsCharacter('\n')) {
         key = KeyEvent{KeyCode::Enter, 0};
     }
-    if (key.IsControl('q')) {
+    // 搜索输入框忽略所有其他控制键（README），所以 Ctrl-Q 在那里也不退出
+    if (key.IsControl('q') && !(mode_ == Mode::CommandLine && prompt_ != ':')) {
         running_ = false; // 调试用紧急退出；与 q! 一样不保存，使用时应谨慎。
         return;
     }
@@ -171,6 +173,7 @@ void Editor::DispatchKey(KeyEvent key) {
 void Editor::Execute(const EditorAction& action) {
     if (IsRepeatable(action)) {
         command_repeatable_ = true;
+        command_lines_ = buffer_.GetLines();
         command_count_ = action.count_;
         command_has_count_ = action.has_count_;
     }
@@ -405,11 +408,11 @@ void Editor::HandleCommandLine(KeyEvent key) {
         if (prompt_ == ':') { ExecuteCommandLine(); } else { ExecuteSearch(); }
         break;
     case KeyCode::Backspace:
-        // 与 Vim 一致：输入为空时再按退格就退出命令行
-        if (command_.empty()) { LeaveCommandLine(); } else { command_.pop_back(); }
+        // ':' 与 Vim 一致：输入为空时再按退格就退出。搜索框按 README 只有 <Esc> 能打断，空时退格不做任何事
+        if (!command_.empty()) { command_.pop_back(); } else if (prompt_ == ':') { LeaveCommandLine(); }
         break;
     case KeyCode::Delete:
-        if (!command_.empty()) { command_.pop_back(); }
+        if (prompt_ == ':' && !command_.empty()) { command_.pop_back(); } // 搜索框忽略 <Del>
         break;
     case KeyCode::Character:
         if (IsPrintable(key.value_)) { command_.push_back(key.value_); }
@@ -435,10 +438,14 @@ void Editor::ExecuteCommandLine() {
     auto argument = split == std::string::npos ? std::string{} : Trim(command.substr(split + 1));
     const bool force = !name.empty() && name.back() == '!';
     if (force) { name.pop_back(); }
-    // 参数整体作为路径，支持路径中间的空格，也接受一层匹配的单双引号。
-    if (argument.size() >= 2 && ((argument.front() == '"' && argument.back() == '"')
-        || (argument.front() == '\'' && argument.back() == '\''))) {
+    // 文件命令最多一个参数；含空格的路径要用一层匹配的单双引号括起来。
+    const bool quoted = argument.size() >= 2 && ((argument.front() == '"' && argument.back() == '"')
+        || (argument.front() == '\'' && argument.back() == '\''));
+    if (quoted) {
         argument = argument.substr(1, argument.size() - 2);
+    } else if (argument.find_first_of(" \t") != std::string::npos) {
+        message_ = "E172: Only one file name allowed"; // 参数个数不合法：整条命令不执行
+        return;
     }
 
     try {

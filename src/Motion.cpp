@@ -374,12 +374,11 @@ Position LineTarget(const Buffer& buffer, size_t row) {
 std::optional<Position> FindMatch(const Buffer& buffer, Position from, const std::string& pattern,
                                   bool forward, size_t count, bool* wrapped) {
     if (pattern.empty()) { return std::nullopt; }
-    // 收集所有匹配的起点。每行从左到右找、找到后从匹配末尾继续，所以匹配互不重叠：
-    // 在 aaaa 中找 aa 得到第 0、2 列（Vim 默认 cpoptions 含 'c' 的行为）。
+    // 收集所有匹配的起点，按位置排序且允许重叠（README）：在 aaaa 中找 aa 得到第 0、1、2 列。
     std::vector<Position> matches;
     for (size_t row = 0; row < buffer.GetLineCount(); ++row) {
         const auto& line = buffer.GetLineAt(row);
-        for (auto col = line.find(pattern); col != std::string::npos; col = line.find(pattern, col + pattern.size())) {
+        for (auto col = line.find(pattern); col != std::string::npos; col = line.find(pattern, col + 1)) {
             matches.push_back({row, col});
         }
     }

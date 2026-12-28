@@ -26,8 +26,8 @@ void AppendClearedLine(std::string& frame, std::string_view contents, std::size_
     }
 }
 
-// 选区高亮：与 Vim 相同的显式前景/背景色（黑字、浅灰底），不用 SGR 7 反显
-constexpr std::string_view kHighlightOn = "\x1b[38;5;0m\x1b[48;5;248m";
+// 选区高亮：按题面交换前景色和背景色（显式写出黑字、白底），不用 SGR 7 反显
+constexpr std::string_view kHighlightOn = "\x1b[30;47m";
 constexpr std::string_view kHighlightOff = "\x1b[39;49m";
 
 // 带高亮的一行：highlight[i] 表示第 i 个显示列是否高亮（最后多一格表示行尾换行）
@@ -104,7 +104,7 @@ std::string Renderer::Render(const Buffer& buffer, const Window& window, const R
         AppendGutter(frame, state, gutter, row, window.GetCursor().row_);
         const auto& selection = state.selection_;
         if (selection.active && row >= selection.start.row_ && row <= selection.end.row_) {
-            // 可视选区：按显示列标记高亮；包含换行的行在行尾多高亮一格；光标所在格不高亮（与 Vim 相同）
+            // 可视选区：按显示列标记高亮；包含换行的行在行尾多高亮一格；光标所在格也高亮（整个选区都要高亮）
             std::vector<bool> highlight(expanded.size() + 1, false);
             std::size_t first = 0;
             std::size_t last = text.size(); // 含：last == size 表示换行
@@ -116,11 +116,6 @@ std::string Renderer::Render(const Buffer& buffer, const Window& window, const R
                 const auto from = BufferColumnToRenderColumn(text, column);
                 const auto to = column < text.size() ? BufferColumnToRenderColumn(text, column + 1) : from + 1;
                 for (std::size_t cell = from; cell < to && cell < highlight.size(); ++cell) { highlight[cell] = true; }
-            }
-            const auto& cursor = window.GetCursor();
-            if (cursor.row_ == row) {
-                const auto cell = window.CursorVirtualColumn(buffer);
-                if (cell < highlight.size()) { highlight[cell] = false; }
             }
             AppendHighlightedLine(frame, expanded, highlight, viewport.left_, width);
             continue;
