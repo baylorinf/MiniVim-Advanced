@@ -273,14 +273,9 @@ bool Editor::Put(const EditorAction& action) {
     if (after && !line.empty()) { at.column_ = cursor.column_ + 1; } // p 插在当前字符之后
     if (pieces.size() == 1) { SaveLineForU(cursor.row_); }
     const auto end = buffer_.InsertText(at, pieces);
-    if (pieces.size() == 1) {
-        // 单行：光标停在最后一个被插入的字符上
-        const auto column = end.column_ > at.column_ ? end.column_ - 1 : at.column_;
-        window_.SetCursor(buffer_, {at.row_, column}, false);
-    } else {
-        // 多行：与 Vim 一致，光标停在第一个被插入的字符上
-        window_.SetCursor(buffer_, at, false);
-    }
+    // 光标停在最后一个被插入的字符上，跨行时也一样（README；Vim 跨行时停在第一个字符）。
+    // 插入内容以换行结尾时 end 在新行行首，没有字符可停，就停在该行第 0 列
+    window_.SetCursor(buffer_, {end.row_, end.column_ > 0 ? end.column_ - 1 : 0}, false);
     return true;
 }
 
